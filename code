@@ -1,0 +1,252 @@
+Import pygame
+Import random
+Import sys
+
+# Инициализация
+Pygame.init()
+SCREEN_WIDTH = 800
+SCREEN_HEIGHT = 600
+Screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+Pygame.display.set_caption(«ИГРА»)
+Clock = pygame.time.Clock()
+
+# Цвета
+BG_COLOR = (15, 15, 25)
+PLAYER_COLOR = (0, 230, 180)
+BULLET_COLOR = (255, 255, 100)
+METEOR_COLOR = (220, 60, 60)
+COIN_COLOR = (255, 215, 0)
+AMMO_COLOR = (50, 150, 255)
+WHITE = (255, 255, 255)
+SHOP_BG = (30, 35, 50)
+
+
+Def reset_game():
+    Global player_x, player_y, player_speed, bullets, meteors, coins, ammo_boxes, score, money, ammo, spawn_timer, game_over, in_shop
+    Global weapon_level, speed_level, shield_active
+    Player_x = SCREEN_WIDTH // 2 – 25
+    Player_y = SCREEN_HEIGHT – 70
+    Player_speed = 7
+    Bullets = []
+    Meteors = []
+    Coins = []
+    Ammo_boxes = []
+    Score = 0
+    Money = 0
+    Ammo = 0  # В начале 0 патронов!
+    Spawn_timer = 0
+    Game_over = False
+    In_shop = False
+
+    Weapon_level = 1
+    Speed_level = 1
+    Shield_active = False
+
+
+Reset_game()
+
+# Главный игровой цикл
+Running = True
+While running:
+    Screen.fill(BG_COLOR)
+
+    For event in pygame.event.get():
+        If event.type == pygame.QUIT:
+            Running = False
+        If event.type == pygame.KEYDOWN:
+            If event.key == pygame.K_ESCAPE:
+                Running = False
+            If game_over and event.key == pygame.K_SPACE:
+                Reset_game()
+            If not game_over and event.key == pygame.K_b:
+                In_shop = not in_shop
+
+            # Покупка в магазине
+            If in_shop:
+                If event.key == pygame.K_1 and money >= 50 and weapon_level < 3:
+                    Money -= 50
+                    Weapon_level += 1
+                Elif event.key == pygame.K_2 and money >= 30 and speed_level < 3:
+                    Money -= 30
+                    Speed_level += 1
+                    Player_speed += 2
+                Elif event.key == pygame.K_3 and money >= 100 and not shield_active:
+                    Money -= 100
+                    Shield_active = True
+
+            # Стрельба (требует патроны)
+            If not game_over and not in_shop and event.key == pygame.K_SPACE:
+                Shots_cost = weapon_level
+                If ammo >= shots_cost:
+                    Ammo -= shots_cost
+                    If weapon_level == 1:
+                        Bullets.append(pygame.Rect(player_x + 23, player_y, 4, 15))
+                    Elif weapon_level == 2:
+                        Bullets.append(pygame.Rect(player_x + 10, player_y, 4, 15))
+                        Bullets.append(pygame.Rect(player_x + 36, player_y, 4, 15))
+                    Elif weapon_level >= 3:
+                        Bullets.append(pygame.Rect(player_x + 23, player_y, 4, 15))
+                        Bullets.append(pygame.Rect(player_x + 2, player_y + 10, 4, 15))
+                        Bullets.append(pygame.Rect(player_x + 44, player_y + 10, 4, 15))
+
+    If not game_over and not in_shop:
+        # Управление
+        Keys = pygame.key.get_pressed()
+        If (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player_x > 10:
+            Player_x -= player_speed
+        If (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player_x < SCREEN_WIDTH – 60:
+            Player_x += player_speed
+
+        # Усложнение со временем
+        Difficulty_multiplier = 1 + (score // 100) * 0.15
+
+        # Спавн объектов
+        Spawn_timer += 1
+        If spawn_timer > max(12, 30 – int(score // 40)):
+            Meteor_x = random.randint(0, SCREEN_WIDTH – 40)
+            Meteor_speed = int(random.randint(4, 8) * difficulty_multiplier)
+            Meteors.append({«rect»: pygame.Rect(meteor_x, -40, 40, 40), «speed»: meteor_speed})
+
+            # Спавн монеток (реже в 20 раз)
+            If random.random() > 0.965:
+                Coin_x = random.randint(0, SCREEN_WIDTH – 30)
+                Coins.append({«rect»: pygame.Rect(coin_x, -30, 25, 25), «speed»: 4})
+
+# Спавн патронов (реже в 20 раз)
+            If random.random() > 0.9875:
+                Ammo_x = random.randint(0, SCREEN_WIDTH – 30)
+                Ammo_boxes.append({«rect»: pygame.Rect(ammo_x, -30, 30, 20), «speed»: 3})
+
+            Spawn_timer = 0
+
+        Player_rect = pygame.Rect(player_x, player_y, 50, 40)
+
+        # Движение пуль и проверка попаданий
+        For bullet in bullets[:]:
+            Bullet.y -= 12
+            If bullet.y < 0:
+                If bullet in bullets:
+                    Bullets.remove(bullet)
+            Else:
+                Bullet_removed = False
+                For meteor in meteors[:]:
+                    If bullet.colliderect(meteor[«rect»]):
+                        If bullet in bullets:
+                            Bullets.remove(bullet)
+                            Bullet_removed = True
+                        If meteor in meteors:
+                            Meteors.remove(meteor)
+                        Score += 10
+                        Money += 10
+                        Break
+                If bullet_removed:
+                    Continue
+
+        # Движение метеоритов
+        For meteor in meteors[:]:
+            Meteor[«rect»].y += meteor[«speed»]
+            If player_rect.colliderect(meteor[«rect»]):
+                If shield_active:
+                    Shield_active = False
+                    Meteors.remove(meteor)
+                Else:
+                    Game_over = True
+            Elif meteor[«rect»].y > SCREEN_HEIGHT:
+                Meteors.remove(meteor)
+                Score += 5
+
+        # Движение монеток
+        For coin in coins[:]:
+            Coin[«rect»].y += coin[«speed»]
+            If player_rect.colliderect(coin[«rect»]):
+                Coins.remove(coin)
+                Money += 20
+            Elif coin[«rect»].y > SCREEN_HEIGHT:
+                Coins.remove(coin)
+
+        # Движение патронов
+        For box in ammo_boxes[:]:
+            Box[«rect»].y += box[«speed»]
+            If player_rect.colliderect(box[«rect»]):
+                Ammo_boxes.remove(box)
+                Ammo += 15
+            Elif box[«rect»].y > SCREEN_HEIGHT:
+                Ammo_boxes.remove(box)
+
+    # Отрисовка игрока
+    Pygame.draw.polygon(screen, PLAYER_COLOR, [
+        (player_x + 25, player_y),
+        (player_x, player_y + 40),
+        (player_x + 50, player_y + 40)
+    ])
+
+    If shield_active:
+        Pygame.draw.circle(screen, (100, 200, 255), (player_x + 25, player_y + 20), 35, 2)
+
+    # Пули
+    For bullet in bullets:
+        Pygame.draw.rect(screen, BULLET_COLOR, bullet)
+
+    # Метеориты
+    For meteor in meteors:
+        Pygame.draw.rect(screen, METEOR_COLOR, meteor[«rect»], border_radius=6)
+
+    # Монетки
+    For coin in coins:
+        Pygame.draw.ellipse(screen, COIN_COLOR, coin[«rect»])
+
+    # Патроны
+    For box in ammo_boxes:
+        Pygame.draw.rect(screen, AMMO_COLOR, box[«rect»], border_radius=4)
+
+    # Интерфейс
+    Font = pygame.font.SysFont(«Arial», 20, bold=True)
+    Score_text = font.render(f»Очки: {score} | Деньги: {money} руб. | Патроны: {ammo}», True, WHITE)
+    Screen.blit(score_text, (20, 20))
+
+    Hint_text = font.render(«Нажми [B] чтобы открыть магазин | [Пробел] — Стрелять», True, (180, 180, 200))
+    Screen.blit(hint_text, (20, 50))
+
+    # Меню Магазина
+    If in_shop:
+        Overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        Overlay.fill((0, 0, 0, 200))
+        Screen.blit(overlay, (0, 0))
+
+        Shop_box = pygame.Rect(200, 100, 400, 400)
+        Pygame.draw.rect(screen, SHOP_BG, shop_box, border_radius=10)
+        Pygame.draw.rect(screen, WHITE, shop_box, 2, border_radius=10)
+
+        Title = font.render(«МАГАЗИН УЛУЧШЕНИЙ», True, WHITE)
+        Screen.blit(title, (SCREEN_WIDTH // 2 – title.get_width() // 2, 130))
+
+W_status = f»Уровень: {weapon_level}/3 (Макс)» if weapon_level >= 3 else f»[1] Улучшить пушку — 50 руб.»
+        S_status = f»Уровень: {speed_level}/3 (Макс)» if speed_level >= 3 else f»[2] Скорость корабля — 30 руб.»
+        Sh_status = «Щит куплен!» if shield_active else f»[3] Энергощит — 100 руб.»
+
+        Screen.blit(font.render(w_status, True, WHITE), (230, 200))
+        Screen.blit(font.render(s_status, True, WHITE), (230, 260))
+        Screen.blit(font.render(sh_status, True, WHITE), (230, 320))
+
+        Close_hint = font.render(«Нажмите [B] для возврата в игру», True, (150, 150, 170))
+        Screen.blit(close_hint, (SCREEN_WIDTH // 2 – close_hint.get_width() // 2, 430))
+
+    # Экран поражения
+    If game_over:
+        Overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        Overlay.fill((0, 0, 0, 180))
+        Screen.blit(overlay, (0, 0))
+
+        Font_large = pygame.font.SysFont(«Arial», 40, bold=True)
+        Over_text = font_large.render(«ИГРА ОКОНЧЕНА», True, (255, 90, 90))
+        Restart_text = font.render(«Нажмите ПРОБЕЛ для перезапуска», True, WHITE)
+
+        Screen.blit(over_text, (SCREEN_WIDTH // 2 – over_text.get_width() // 2, SCREEN_HEIGHT // 2 – 40))
+        Screen.blit(restart_text, (SCREEN_WIDTH // 2 – restart_text.get_width() // 2, SCREEN_HEIGHT // 2 + 20))
+
+    Pygame.display.flip()
+    Clock.tick(60)
+
+Pygame.quit()
+Sys.exit()
+
